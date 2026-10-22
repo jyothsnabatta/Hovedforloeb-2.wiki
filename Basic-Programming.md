@@ -1,5 +1,3 @@
-# Basic Programming
-
 ## 1. Introduction
 
 Basic programming is the foundation of software development. It includes variables, data types, conditions, loops, methods, collections, and debugging.

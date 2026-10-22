@@ -11,6 +11,7 @@ A class is a blueprint that defines data and functionality. An object is a speci
 In Heltevagten, objects are created from classes such as `HealingHero`, `StrongHero`, and `FlyingHero`.
 
 Hero healingHero = new HealingHero("Healing Hero", 80);
+
 Hero strongHero = new StrongHero("Strong Hero", 100);
 Hero flyingHero = new FlyingHero("Flying Hero", 90);
 

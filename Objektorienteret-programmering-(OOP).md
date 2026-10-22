@@ -13,6 +13,7 @@ In Heltevagten, objects are created from classes such as `HealingHero`, `StrongH
 Hero healingHero = new HealingHero("Healing Hero", 80);
 
 Hero strongHero = new StrongHero("Strong Hero", 100);
+
 Hero flyingHero = new FlyingHero("Flying Hero", 90);
 
 

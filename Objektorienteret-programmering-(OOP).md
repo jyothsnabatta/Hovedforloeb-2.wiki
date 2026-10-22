@@ -94,6 +94,6 @@ The diagram helps me understand how the different parts of the application are o
 
 *Figure 1: Heltevagten UML class diagram. Click the image to view it at full size.*
 
-![Heltevagten](https://github.com/user-attachments/...)
+[![Heltevagten UML Class Diagram](https://github.com/user-attachments/assets/b8d7551c-f354-4cf0-85b1-c0ce7e284325)](https://github.com/user-attachments/assets/b8d7551c-f354-4cf0-85b1-c0ce7e284325)
 
 

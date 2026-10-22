@@ -1,5 +1,3 @@
-# Object-Oriented Programming (OOP)
-
 ## 1. Introduction
 
 Object-Oriented Programming (OOP) is a way of organizing code using classes and objects.

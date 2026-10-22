@@ -91,6 +91,7 @@ The diagram helps me understand how the different parts of the application are o
 
 **Reflection:** Creating and reviewing a UML class diagram helps me connect the theory of OOP with the structure of my actual C# project.
 
+
 *Figure 1: Heltevagten UML class diagram. Click the image to view it at full size.*
 
 ![Heltevagten](https://github.com/user-attachments/...)

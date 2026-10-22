@@ -72,3 +72,26 @@ The lambda expression `incident => !incident.IsResolved` defines the condition: 
 Working on Heltevagten has helped me practise classes, objects, common types, strategies, and lambda expressions.
 
 I would like to improve my understanding of the difference between inheritance and polymorphism. I also want to learn more about how interfaces make it easier to replace one strategy with another without changing the code that uses it.
+
+## 9. UML Class Diagram
+
+The UML class diagram shows the structure of my Heltevagten project. It gives an overview of the main classes, interfaces, methods, attributes, and dispatch strategies.
+
+The diagram includes:
+
+- **Hero:** Represents a superhero and its properties and actions.
+- **Incident:** Stores information about an incident, including its severity and resolution status.
+- **DispatchCenter:** Manages heroes, incidents, and the dispatch strategy.
+- **Specialized heroes:** `FlyingHero`, `StrongHero`, and `HealingHero`.
+- **Interfaces:** `IDispatchStrategy`, `IFlyable`, `ISuperStrong`, and `IHealable`.
+- **Dispatch strategies:** `FirstAvailableStrategy`, `StrongestHeroStrategy`, and `HighSeverityStrategy`.
+- **Custom exceptions:** `HeroUnavailableException` and `NoSuitableHeroFoundException`.
+
+The diagram helps me understand how the different parts of the application are organized and how the design supports different hero abilities and dispatch strategies.
+
+**Reflection:** Creating and reviewing a UML class diagram helps me connect the theory of OOP with the structure of my actual C# project.
+
+Figure 1: UML class diagram showing the main classes, interfaces, dispatch strategies, and exceptions in Heltevagten.
+![alt](url)
+<img width="2229" height="1212" alt="Heltevagten" src="https://github.com/user-attachments/assets/b8d7551c-f354-4cf0-85b1-c0ce7e284325" />
+

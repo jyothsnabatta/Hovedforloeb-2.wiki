@@ -91,7 +91,7 @@ The diagram helps me understand how the different parts of the application are o
 
 **Reflection:** Creating and reviewing a UML class diagram helps me connect the theory of OOP with the structure of my actual C# project.
 
-Figure 1: UML class diagram showing the main classes, interfaces, dispatch strategies, and exceptions in Heltevagten.
+Figure 1: UML class diagram showing the main classes, interfaces, dispatch strategies, and exceptions in Heltevagten.Click the image to view it at full size.
+![Heltevagten](https://github.com/user-attachments/...)
 
-<img width="2229" height="1212" alt="Heltevagten" src="https://github.com/user-attachments/assets/b8d7551c-f354-4cf0-85b1-c0ce7e284325" />
 

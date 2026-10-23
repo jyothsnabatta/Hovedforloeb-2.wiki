@@ -1,4 +1,4 @@
-# Database Programming – Library Database Application
+# Library Database Application
 
 ## 1. Project Overview
 

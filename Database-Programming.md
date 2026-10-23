@@ -310,16 +310,35 @@ int newLoanId = Convert.ToInt32(command.ExecuteScalar());
 
 ## 10. Business rules and data integrity
 
-Examples of rules implemented in the supplied code:
+A business rule describes what the application or database allows users to do. Business rules protect data quality and help the system follow the library's requirements.
 
-1. **Member data:** Name and email must be provided; the service checks maximum lengths and email format.
-2. **Member IDs:** IDs used to find, update or delete a member must be greater than zero.
-3. **Loan availability:** A book cannot have more than one active loan.
-4. **Member deletion:** The security-assignment program refuses to delete a member with an active loan.
-5. **Return dates:** A return date must be `NULL` or on/after the loan date.
-6. **Unique values:** Member email and book ISBN must be unique.
+### Four CRUD business rules
+
+The assignment asks for at least one business rule for each CRUD operation: Create, Read, Update and Delete.
+
+| CRUD operation | Business rule | Why it matters | Where it is checked in the supplied project |
+|---|---|---|---|
+| **Create** | A member must have a non-empty name and a valid, unique email address. | Prevents incomplete member records and duplicate email addresses. | `MemberService` validates the input; the SQL schema's `NOT NULL` and `UNIQUE` constraints provide database-level protection. |
+| **Read** | A member lookup must use an ID greater than zero. | Rejects invalid identifiers before searching the database. | `MemberService` and the `dbo.GetMemberById` stored procedure check the ID. |
+| **Update** | A member must be identified by a positive ID, and the new name and email must be valid. | Prevents invalid member information from being saved. | `MemberService` validates the ID and member fields before calling the repository. |
+| **Delete** | Only an administrator may delete a member; the security-assignment program also prevents deletion when the member has an active loan. | Protects member records from unauthorized deletion and avoids deleting a member who is still involved in an active loan. | The role check is in the application code; the active-loan check is in the separate security-assignment program. Foreign-key constraints may also prevent deletion when related loan records exist. |
+
+**Important:** These rules refer to the two implementations in the supplied project. The main member application and `Program_SecurityAssignment.cs` are separate programs, so do not claim that a rule is enforced by both programs unless you have integrated and tested it in both.
+
+### Other business and integrity rules
+
+1. **Loan availability:** A book cannot have more than one active loan.
+2. **Return dates:** A return date must be `NULL` or on/after the loan date.
+3. **Unique values:** Member email and book ISBN must be unique.
+4. **Relationships:** A loan must refer to an existing member and book.
 
 Some rules are checked in C#, some in stored procedures, and others by SQL Server constraints. Database-level rules are important because data may be changed by more than one application.
+
+### Reflection
+
+I use application-level business rules to give users clear validation messages and to keep business logic separate from database access. I use database constraints as an additional safety layer, because other programs or direct SQL commands could otherwise insert invalid data. For example, C# can check that an email is not blank, while a `UNIQUE` constraint prevents duplicate emails even if a different application tries to insert one.
+
+To demonstrate these rules, test a valid create, a create with a missing name, a lookup with ID `0`, an update with invalid details, a delete attempt by a non-admin user, and a delete attempt for a member with an active loan. Record the actual results from your own tests.
 
 ## 11. Trigger created from C#
 

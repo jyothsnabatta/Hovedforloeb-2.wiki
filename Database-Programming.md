@@ -1,618 +1,398 @@
-# Library Database Application
+# Database Programming – Library Database Application
 
-## 1. Project Overview
+## 1. Project overview
 
-This C# console application was developed for my Database Programming assignment. It uses **.NET 8, ADO.NET, `Microsoft.Data.SqlClient`, and Microsoft SQL Server** to manage library members, books, authors, and loans.
+The Library Database Application is a C# console application connected to Microsoft SQL Server. It demonstrates how an application can store, retrieve, update and delete library data using SQL and ADO.NET.
 
-The application demonstrates CRUD operations, SQL joins, normalization concepts, SQL injection protection, stored procedures, database permissions, input validation, error handling, performance analysis, and indexing.
+The database stores library members, books, authors and loans. The project demonstrates relational database design, SQL queries, stored procedures, constraints, validation, seeding, triggers and security concepts.
+
+**Important project distinction:** The files shared show two related implementations:
+- The main application uses `MemberService`, a repository and `FileOperationLogger`.
+- The separate `Program_SecurityAssignment.cs` demonstrates loan management, database seeding, login/role checks and trigger creation.
+
+They use the same database, but their implementations are not identical. Keep that distinction clear in the Wiki.
 
 ## 2. Technologies
 
-| Technology | Purpose |
+- **C#** — application logic and console user interface.
+- **Microsoft SQL Server** — relational database.
+- **T-SQL** — table definitions, queries, constraints, stored procedures and trigger code.
+- **ADO.NET (`Microsoft.Data.SqlClient`)** — database connections, commands, parameters and results.
+- **GitHub Wiki** — project documentation.
+
+## 3. Database structure
+
+The database contains five main tables:
+
+| Table | Purpose |
 |---|---|
-| C# and .NET 8 | Application development |
-| ADO.NET | Communication between C# and SQL Server |
-| `Microsoft.Data.SqlClient` | SQL Server database access |
-| SQL Server | Database management |
-| SQL Server Management Studio (SSMS) | Database administration and testing |
-| GitHub Wiki | Project documentation |
+| `Members` | Stores member name, email and phone. |
+| `Books` | Stores book title, ISBN and publication year. |
+| `Authors` | Stores author names. |
+| `Loans` | Connects a member to a borrowed book and stores loan and return dates. |
+| `BookAuthors` | Connects books and authors in a many-to-many relationship. |
 
-## 3. Project Architecture
+### Relationships
 
-```text
-Presentation
-    Program.cs
-        |
-        v
-Application
-    MemberService.cs
-        |
-        v
-Domain
-    IMemberRepository.cs
-    Member.cs
-        ^
-        |
-Infrastructure
-    MemberRepository.cs
-    DatabaseConnection.cs
-        |
-        v
-SQL Server
-    LibraryDatabase
-```
+- One member can have many loans.
+- One book can appear in many loan records over time.
+- Each loan belongs to one member and one book.
+- A book can have multiple authors, and an author can write multiple books. `BookAuthors` represents this many-to-many relationship.
 
-- **Presentation:** `Program.cs` displays the console menu, receives input, calls the service layer, and displays results.
-- **Application:** `MemberService.cs` contains application logic and validation.
-- **Domain:** `Member.cs` represents a member. `IMemberRepository.cs` defines repository operations without SQL Server details.
-- **Infrastructure:** `MemberRepository.cs` implements database operations using ADO.NET. `DatabaseConnection.cs` creates SQL Server connections.
+### Keys and constraints
 
-Separating responsibilities makes the application easier to understand, test, and maintain.
+The schema uses primary keys for the main tables and a composite primary key on `BookAuthors(BookId, AuthorId)`. Foreign keys connect loans to members and books, and book-author links to books and authors.
 
-## 4. Database Tables and Relationships
+Other rules include:
+- Member name and email are required.
+- Member email must be unique.
+- Book title and ISBN are required.
+- ISBN must be unique.
+- A return date must be empty or on/after the loan date.
 
-The database contains these tables:
+These rules help prevent invalid or inconsistent data.
 
-- `Members` stores member information.
-- `Books` stores book information.
-- `Authors` stores author information.
-- `Loans` stores loan information and connects members with books.
-- `BookAuthors` connects books with authors.
+## 4. Creating and initializing the database
 
-`Loans` connects a member to a book using `MemberId` and `BookId`. `BookAuthors` can represent a many-to-many relationship: a book can have multiple authors, and an author can write multiple books.
+The SQL initialization script creates `LibraryDatabase` if it does not exist and creates tables if they are missing. The main C# `DatabaseInitializer` reads the SQL script, splits it into batches at `GO` lines, and executes each batch.
 
-The exact keys and constraints should be confirmed from `LibraryDatabase.sql`.
+The security-assignment program has a separate `CreateDatabaseFromSqlFile()` method that reads and executes `Database/LibraryDatabase.sql`.
 
-## 5. CRUD Operations with ADO.NET
+The setup is designed to be rerun, but the exact behavior depends on the checks in the relevant SQL script.
 
-CRUD means **Create, Read, Update, and Delete**.
+## 5. Seeding sample data
 
-### 5.1 Create – INSERT
+The security-assignment program contains a C# method named `SeedDatabase()`. It inserts sample members, books, authors, book-author links and loans. It checks whether matching records already exist before inserting them.
 
-```csharp
-string sql = @"
+Example of the pattern used:
+
+```sql
+IF NOT EXISTS (SELECT 1 FROM Members WHERE Email = 'anna@example.com')
+BEGIN
     INSERT INTO Members (Name, Email, Phone)
-    VALUES (@Name, @Email, @Phone);";
-
-using SqlConnection connection =
-    DatabaseConnection.CreateConnection();
-
-using SqlCommand command = new SqlCommand(sql, connection);
-
-command.Parameters.AddWithValue("@Name", member.Name);
-command.Parameters.AddWithValue("@Email", member.Email);
-command.Parameters.AddWithValue(
-    "@Phone",
-    string.IsNullOrWhiteSpace(member.Phone)
-        ? DBNull.Value
-        : member.Phone);
-
-connection.Open();
-command.ExecuteNonQuery();
+    VALUES ('Anna Jensen', 'anna@example.com', '20112233');
+END;
 ```
 
-`ExecuteNonQuery()` executes the INSERT command without returning a result set.
+**How it works:** If a member with that email does not exist, the sample member is inserted. The actual method uses similar checks for several kinds of records.
 
-### 5.2 Read – SELECT
+The SQL initialization script also inserts sample data. The dedicated C# seeding method is in the separate security-assignment program.
+
+## 6. SQL queries and INNER JOINs
+
+The `LibraryDatabaseQueries.sql` file contains five example queries.
+
+### Example 1: Show members and their loans
+
+```sql
+SELECT
+    Members.Name AS MemberName,
+    Books.Title AS BookTitle,
+    Loans.LoanDate,
+    Loans.ReturnDate
+FROM Loans
+INNER JOIN Members
+    ON Loans.MemberId = Members.MemberId
+INNER JOIN Books
+    ON Loans.BookId = Books.BookId;
+```
+
+**Explanation:** `Loans` stores the member and book IDs. The `INNER JOIN` operations connect those IDs to the corresponding member names and book titles.
+
+### Example 2: Show books and their authors
+
+```sql
+SELECT
+    Books.Title AS BookTitle,
+    Authors.FirstName + ' ' + Authors.LastName AS AuthorName
+FROM BookAuthors
+INNER JOIN Books
+    ON BookAuthors.BookId = Books.BookId
+INNER JOIN Authors
+    ON BookAuthors.AuthorId = Authors.AuthorId;
+```
+
+**Explanation:** `BookAuthors` is the linking table that supports the many-to-many relationship between books and authors.
+
+### Example 3: Show active loans
+
+```sql
+SELECT
+    Loans.LoanId,
+    Members.Name AS MemberName,
+    Books.Title AS BookTitle,
+    Loans.LoanDate
+FROM Loans
+INNER JOIN Members
+    ON Loans.MemberId = Members.MemberId
+INNER JOIN Books
+    ON Loans.BookId = Books.BookId
+WHERE Loans.ReturnDate IS NULL
+ORDER BY Loans.LoanDate;
+```
+
+**Explanation:** `ReturnDate IS NULL` means the book has not been returned. `ORDER BY` sorts the results by loan date.
+
+### Example 4: Show all members
 
 ```sql
 SELECT MemberId, Name, Email, Phone
-FROM Members;
+FROM Members
+ORDER BY MemberId;
 ```
 
-The application uses `SqlDataReader` to read returned rows.
-
-### 5.3 Update – UPDATE
+### Example 5: Show all books
 
 ```sql
-UPDATE Members
-SET Name = @Name,
-    Email = @Email,
-    Phone = @Phone
+SELECT BookId, Title, ISBN, PublishedYear
+FROM Books
+ORDER BY BookId;
+```
+
+`INNER JOIN` returns rows where the join conditions match in both joined tables.
+
+## 7. CRUD operations with ADO.NET
+
+CRUD means **Create, Read, Update and Delete**.
+
+In the main application:
+- `MemberService` validates member input and coordinates operations.
+- `IMemberRepository` defines the member data operations.
+- `MemberRepository` performs database operations.
+- `SqlConnection` connects to SQL Server.
+- `SqlCommand` executes SQL commands or stored procedures.
+- SQL parameters pass values separately from SQL command text.
+
+The separate security-assignment program demonstrates loan creation, reading active loans, returning loans and deleting members.
+
+### Create — add a member
+
+```sql
+INSERT INTO Members (Name, Email, Phone)
+VALUES (@Name, @Email, @Phone);
+```
+
+Example values could be `Alex Jensen`, `alex@example.com` and `12345678`. In C#, pass them as SQL parameters rather than concatenating them into the query.
+
+### Read — find a member
+
+```sql
+SELECT MemberId, Name, Email, Phone
+FROM Members
 WHERE MemberId = @MemberId;
 ```
 
-Parameters provide the new values and identify the member to update.
+If `@MemberId` is `2`, SQL Server returns the member with ID 2 if that member exists.
 
-### 5.4 Delete – DELETE
+### Update — change a member
+
+```sql
+UPDATE Members
+SET Name = @Name, Email = @Email, Phone = @Phone
+WHERE MemberId = @MemberId;
+```
+
+The `WHERE` clause is important. Without it, the query could update every member.
+
+### Delete — remove a member
 
 ```sql
 DELETE FROM Members
 WHERE MemberId = @MemberId;
 ```
 
-The application checks the selected role before calling the repository's delete method. Database permissions should also restrict deletion at the SQL Server level.
+The security-assignment program checks that the role is Admin and prevents deletion of a member with an active loan. Foreign-key constraints can also prevent deleting a member who still has related loan records.
 
-## 6. SQL Queries and INNER JOIN
+## 8. Stored procedures
 
-SQL joins combine related information stored in different tables.
+### `dbo.GetMemberById`
 
-### 6.1 Members, Borrowed Books and Loan Dates
-
-```sql
-USE LibraryDatabase;
-GO
-
-SELECT
-    Members.Name AS MemberName,
-    Books.Title AS BookTitle,
-    Loans.LoanDate,
-    Loans.ReturnDate
-FROM dbo.Loans
-INNER JOIN dbo.Members
-    ON Loans.MemberId = Members.MemberId
-INNER JOIN dbo.Books
-    ON Loans.BookId = Books.BookId;
-GO
-```
-
-This query displays the member's name, borrowed book title, loan date, and return date.
-
-- `INNER JOIN` connects rows when matching IDs exist in the joined tables.
-- `AS` gives an output column a clearer name, such as `MemberName`.
-
-### 6.2 Books and Their Authors
+The main application uses a stored procedure to retrieve a member by ID.
 
 ```sql
-USE LibraryDatabase;
-GO
-
-SELECT
-    Books.Title AS BookTitle,
-    Authors.FirstName + N' ' + Authors.LastName AS AuthorName
-FROM dbo.BookAuthors
-INNER JOIN dbo.Books
-    ON BookAuthors.BookId = Books.BookId
-INNER JOIN dbo.Authors
-    ON BookAuthors.AuthorId = Authors.AuthorId;
-GO
-```
-
-This query displays book titles and authors' full names. `BookAuthors` connects books and authors. The `+` operator combines the first name, a space, and the last name. `N' '` is a Unicode string containing a space.
-
-`INNER JOIN` returns rows with matching records in the joined tables.
-
-## 7. Database Normalization
-
-### 7.1 What is normalization?
-
-Normalization organizes data into tables to reduce unnecessary duplication and improve consistency.
-
-### 7.2 First Normal Form (1NF)
-
-1NF means each column contains a single value in each row, and each row can be uniquely identified. For example, multiple borrowed book titles should not be stored together in one column in `Members`; loan information belongs in `Loans`.
-
-### 7.3 Second Normal Form (2NF)
-
-2NF means the table is in 1NF and every non-key column depends on the whole candidate key, not just part of a composite key. If `BookAuthors` uses `BookId` and `AuthorId` as a composite key, the book title belongs in `Books` and the author's name belongs in `Authors`.
-
-### 7.4 Third Normal Form (3NF)
-
-3NF means the table is in 2NF and non-key columns do not depend on other non-key columns. For example, author names should be stored in `Authors` rather than repeated for every book by that author.
-
-### 7.5 Reflection on normalization
-
-I learned that normalization can reduce duplicate data and make updates easier to maintain. To confirm that my actual database fully satisfies 1NF, 2NF, and 3NF, I need to examine the table definitions, keys, constraints, and functional dependencies in `LibraryDatabase.sql`.
-
-## 8. SQL Injection Protection
-
-### 8.1 What is SQL Injection?
-
-SQL Injection is a security vulnerability that occurs when untrusted input changes the meaning of an SQL command. It can allow unauthorized access to or modification of data.
-
-### 8.2 Unsafe example
-
-Do not use this pattern:
-
-```csharp
-// Unsafe example — do not use.
-string sql =
-    "SELECT * FROM Members WHERE Email = '" + email + "'";
-```
-
-This combines user input directly with SQL text. The input may change how the command is interpreted.
-
-### 8.3 Parameterized query
-
-```csharp
-string sql =
-    "SELECT * FROM Members WHERE Email = @Email";
-
-using SqlCommand command = new SqlCommand(sql, connection);
-command.Parameters.AddWithValue("@Email", email);
-
-using SqlDataReader reader = command.ExecuteReader();
-
-while (reader.Read())
-{
-    Console.WriteLine(reader["Name"]);
-}
-```
-
-SQL Server receives the SQL command and parameter values separately. This helps ensure that the email is treated as a value rather than executable SQL code.
-
-Input validation is useful, but parameterization is the main protection against SQL injection for these queries. Check `MemberRepository.cs` to verify how the actual application passes parameters.
-
-## 9. Stored Procedures
-
-### 9.1 What is a stored procedure?
-
-A stored procedure is a named collection of SQL statements stored in SQL Server. A C# application can execute it through ADO.NET. The project uses a procedure named `GetMemberById`.
-
-### 9.2 Example: GetMemberById
-
-```sql
-CREATE OR ALTER PROCEDURE GetMemberById
+CREATE OR ALTER PROCEDURE dbo.GetMemberById
     @MemberId INT
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    BEGIN TRY
-        IF @MemberId <= 0
-        BEGIN
-            THROW 50001,
-                'Member ID must be greater than zero.',
-                1;
-        END;
+    IF @MemberId <= 0
+        THROW 50001, 'Member ID must be greater than zero.', 1;
 
-        SELECT MemberId, Name, Email, Phone
-        FROM Members
-        WHERE MemberId = @MemberId;
-    END TRY
-    BEGIN CATCH
-        THROW;
-    END CATCH
+    SELECT MemberId, Name, Email, Phone
+    FROM dbo.Members
+    WHERE MemberId = @MemberId;
 END;
 ```
 
-The procedure checks that the ID is greater than zero and retrieves the matching member. `THROW` raises a custom SQL error for an invalid ID.
+**Example:** An ID of `0` raises an error. A positive ID is used to search for the matching member.
 
-### 9.3 Calling it from C#
+### `dbo.CreateLoan`
+
+The security-assignment SQL file defines a stored procedure that:
+1. Checks that the member exists.
+2. Checks that the book exists.
+3. Checks whether the book already has an active loan.
+4. Inserts the new loan with the current date and a `NULL` return date.
+5. Returns the new loan ID using `SCOPE_IDENTITY()`.
+6. Uses `TRY/CATCH` and `THROW` to pass database errors back to the application.
+
+The C# program calls the procedure with `@MemberId` and `@BookId` parameters.
+
+Example C# call:
 
 ```csharp
-using SqlCommand command = new SqlCommand(
-    "GetMemberById",
-    connection);
+using var command = new SqlCommand("dbo.CreateLoan", connection);
+command.CommandType = System.Data.CommandType.StoredProcedure;
+command.Parameters.AddWithValue("@MemberId", memberId);
+command.Parameters.AddWithValue("@BookId", bookId);
 
-command.CommandType =
-    System.Data.CommandType.StoredProcedure;
+int newLoanId = Convert.ToInt32(command.ExecuteScalar());
+```
 
+`ExecuteScalar()` returns the first column of the first row. Here, that value is the new loan ID.
+
+## 9. Business rules and data integrity
+
+Examples of rules implemented in the supplied code:
+
+1. **Member data:** Name and email must be provided; the service checks maximum lengths and email format.
+2. **Member IDs:** IDs used to find, update or delete a member must be greater than zero.
+3. **Loan availability:** A book cannot have more than one active loan.
+4. **Member deletion:** The security-assignment program refuses to delete a member with an active loan.
+5. **Return dates:** A return date must be `NULL` or on/after the loan date.
+6. **Unique values:** Member email and book ISBN must be unique.
+
+Some rules are checked in C#, some in stored procedures, and others by SQL Server constraints. Database-level rules are important because data may be changed by more than one application.
+
+## 10. Trigger created from C#
+
+The security-assignment program has a method called `CreateLoanTrigger()`. It sends a `CREATE OR ALTER TRIGGER` statement to SQL Server when the program starts.
+
+The trigger is named `trg_PreventMultipleActiveLoans` and runs after `INSERT` or `UPDATE` on `Loans`. It checks whether a book has more than one loan where `ReturnDate IS NULL`. If it finds one, it raises an error and rolls back the transaction.
+
+Simplified example of the trigger's check:
+
+```sql
+IF EXISTS (
+    SELECT BookId
+    FROM Loans
+    WHERE ReturnDate IS NULL
+    GROUP BY BookId
+    HAVING COUNT(*) > 1
+)
+BEGIN
+    RAISERROR('A book cannot have more than one active loan.', 16, 1);
+    ROLLBACK TRANSACTION;
+    RETURN;
+END;
+```
+
+The trigger adds a database-side check for the active-loan rule. The stored procedure and C# code also check availability. The trigger should be tested carefully, including under concurrent transactions.
+
+## 11. SQL injection and parameterized queries
+
+SQL injection can happen when untrusted input is added directly to SQL command text.
+
+**Safer example:**
+
+```csharp
+string sql = "SELECT MemberId, Name FROM Members WHERE MemberId = @MemberId";
+using var command = new SqlCommand(sql, connection);
 command.Parameters.AddWithValue("@MemberId", memberId);
 ```
 
-`CommandType.StoredProcedure` tells ADO.NET that the command refers to a stored procedure. The ID is passed as a parameter.
+The query structure stays fixed, and the member ID is passed as a parameter. This reduces SQL injection risk. Apply parameterization consistently to all commands that use user-supplied values.
 
-Stored procedures can organize and reuse SQL logic, but they do not automatically prevent SQL injection. Avoid building unsafe dynamic SQL from untrusted input.
+## 12. User roles and database permissions
 
-## 10. Database Permissions and Least Privilege
+The security-assignment program has demonstration accounts for `admin` and `user`. It checks the role before allowing member deletion.
 
-The principle of least privilege means each account should receive only the permissions it needs.
+The separate SQL permissions script creates a `LibraryReaderWriter` role and grants `SELECT`, `INSERT` and `UPDATE` on `dbo.Members`, without granting `DELETE`. A database administrator must create database users and assign them to the role before SQL Server enforces those permissions for actual users.
 
-For the permission exercise, the intended permissions on `dbo.Members` were:
+These are two different security layers:
+- **C# role check:** controls what the application menu allows.
+- **SQL Server permissions:** control what a database principal can do in the database.
 
-| Database account | Intended permissions |
-|---|---|
-| `LibraryAppUser` | SELECT, INSERT, UPDATE |
-| `LibraryAppAdmin` | SELECT, INSERT, UPDATE, DELETE |
+The demonstration credentials are hard-coded and are not suitable for production authentication. The application connection strings use Windows integrated authentication; the SQL role only applies when the connecting database user is mapped to it.
 
-The normal account was tested in SSMS by attempting a DELETE operation, and SQL Server returned a permission-denied error. The administrator account was tested separately.
+## 13. Input validation and error handling
 
-```sql
-SELECT HAS_PERMS_BY_NAME(
-    'dbo.Members',
-    'OBJECT',
-    'DELETE'
-) AS CanDelete;
-```
+The main `MemberService` checks that names and emails are not blank, checks maximum lengths, validates the email format and requires positive IDs.
 
-A result of `0` means the account does not have effective DELETE permission; `1` means it does.
+The security-assignment program uses `int.TryParse` for menu selections and parameterized SQL for database values. The `dbo.CreateLoan` procedure checks whether the selected member and book exist.
 
-**Security limitation:** The C# application uses Windows authentication through its connection string. The separate SQL account permissions were demonstrated in SSMS, but the application is not yet using those accounts. The application's role-selection menu is a demonstration, not secure user authentication.
+Database exceptions are caught in several operations and shown in the console. The stored procedures use SQL error handling to pass errors back to the application.
 
-## 11. Input Validation
+## 14. File-based operation logging
 
-Input validation checks values before the application attempts to save or use them.
+The main application has a `FileOperationLogger` that appends timestamped entries to `operation-log.txt`.
 
 ```csharp
-if (string.IsNullOrWhiteSpace(member.Name))
+public void Write(string action, string details)
 {
-    throw new ArgumentException("Name cannot be empty.");
+    string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {action} | {details}{Environment.NewLine}";
+    File.AppendAllText(_path, line);
 }
 ```
 
-```csharp
-if (member.Email.Length > 150)
-{
-    throw new ArgumentException(
-        "Email cannot contain more than 150 characters.");
-}
+Example log entry:
+
+```text
+2026-10-23 14:35:00 | CREATE | Created member with email alex@example.com.
 ```
 
-The service also checks that the email contains `@`, that the name is no longer than 100 characters, and that the phone number does not exceed 30 characters.
+Each entry contains the time, action and details. `MemberService` logs create, read, update and delete operations, denied delete attempts and caught SQL errors.
 
-The program uses `int.TryParse()` to check numeric member IDs. The project documentation also reports NOT NULL constraints and a unique constraint on member email.
+The logger does not itself handle errors writing to the file. Also, the separate security-assignment program does not show the same logger integration, so do not claim its operations are logged unless that integration is added and tested.
 
-Validation improves data quality and gives users clearer feedback. Database constraints provide an additional layer of protection.
+## 15. Performance and indexing
 
-## 12. Error Handling and Logging
+Primary keys and unique constraints provide supporting indexes. To evaluate query performance, run the query in SQL Server Management Studio and inspect the Actual Execution Plan.
 
-The application handles database errors using `SqlException` from `Microsoft.Data.SqlClient`.
-
-```csharp
-catch (SqlException ex)
-{
-    Console.WriteLine();
-    Console.WriteLine("A database error occurred:");
-    Console.WriteLine(ex.Message);
-}
-```
-
-Other exceptions are handled separately, including `UnauthorizedAccessException` and `ArgumentException`. The project also uses a file logger for operation and error information.
-
-In a production application, detailed technical error information should be logged securely rather than always shown to end users.
-
-## 13. Performance Analysis
-
-### 13.1 Query used for performance testing
-
-```sql
-USE LibraryDatabase;
-GO
-
-SELECT
-    Loans.LoanId,
-    Members.Name AS MemberName,
-    Books.Title AS BookTitle,
-    Loans.LoanDate,
-    Loans.ReturnDate
-FROM Loans
-INNER JOIN Members
-    ON Loans.MemberId = Members.MemberId
-INNER JOIN Books
-    ON Loans.BookId = Books.BookId
-WHERE Loans.MemberId = 2;
-GO
-```
-
-This query retrieves loans for the member whose ID is `2`, along with the related member and book information.
-
-### 13.2 Measure execution time
-
-```sql
-SET STATISTICS TIME ON;
-
-SELECT *
-FROM Loans
-WHERE MemberId = 2;
-
-SET STATISTICS TIME OFF;
-GO
-```
-
-Results appear in the SSMS **Messages** tab.
-
-- **CPU time:** Processor time used by the query.
-- **Elapsed time:** Total time taken to execute the query.
-
-A small database may show `0 ms` CPU time because the operation is very fast or the measurement is rounded.
-
-### 13.3 Measure reads
-
-```sql
-SET STATISTICS IO ON;
-
-SELECT *
-FROM Loans
-WHERE MemberId = 2;
-
-SET STATISTICS IO OFF;
-GO
-```
-
-- **Logical reads** indicate data pages accessed from memory.
-- **Physical reads** indicate pages read from storage.
-- **Scan count** gives information about scan operations started.
-
-Logical reads are useful for comparing how much data SQL Server accesses before and after optimization.
-
-### 13.4 Actual Execution Plan
-
-In SSMS:
-
-1. Open the query.
-2. Press `Ctrl + M` to enable the Actual Execution Plan.
-3. Execute the query.
-4. Open the Execution Plan tab.
-5. Inspect the operations used by SQL Server.
-
-The plan may contain Index Seek, Index Scan, Table Scan, Nested Loops, or Hash Match. An Index Seek can locate matching entries directly. A scan is not automatically inefficient; SQL Server may choose one when it is cheaper for a small table or when many rows must be returned.
-
-## 14. Indexing and Optimization
-
-### 14.1 What is an index?
-
-An index is a database structure that can help SQL Server find data efficiently. Indexes can improve read performance, but require storage and maintenance when data changes.
-
-### 14.2 Clustered index
-
-A clustered index determines how table data rows are organized at the leaf level of the index. A table can have only one clustered index.
-
-The project documentation reports that `Loans` already has a clustered primary-key index on `LoanId`. This was checked using:
-
-```sql
-EXEC sp_helpindex 'Loans';
-GO
-```
-
-I did not create another clustered index because one already existed. This taught me to inspect existing indexes before adding new ones.
-
-### 14.3 Nonclustered index
-
-A nonclustered index is a separate structure containing indexed key values and references to table rows. `MemberId` was selected as a candidate because the performance query filters loans using this column.
-
-```sql
-CREATE NONCLUSTERED INDEX IX_Loans_MemberId
-ON Loans(MemberId);
-GO
-```
-
-To avoid trying to create the same index twice:
-
-```sql
-IF NOT EXISTS
-(
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = 'IX_Loans_MemberId'
-      AND object_id = OBJECT_ID('Loans')
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_Loans_MemberId
-    ON Loans(MemberId);
-END
-ELSE
-BEGIN
-    PRINT 'IX_Loans_MemberId already exists.';
-END;
-GO
-```
-
-Verify the indexes using:
-
-```sql
-EXEC sp_helpindex 'Loans';
-GO
-```
-
-The index may help SQL Server find matching loans, particularly as the table grows. It does not guarantee that every query will run faster.
-
-### 14.4 Compare performance before and after indexing
-
-Run the same query before and after creating the index:
+You can also measure SQL Server time and reads:
 
 ```sql
 SET STATISTICS TIME ON;
 SET STATISTICS IO ON;
 
-SELECT
-    Loans.LoanId,
-    Members.Name AS MemberName,
-    Books.Title AS BookTitle,
-    Loans.LoanDate,
-    Loans.ReturnDate
-FROM Loans
-INNER JOIN Members
-    ON Loans.MemberId = Members.MemberId
-INNER JOIN Books
-    ON Loans.BookId = Books.BookId
-WHERE Loans.MemberId = 2;
+-- Run the query you want to measure here.
 
 SET STATISTICS TIME OFF;
 SET STATISTICS IO OFF;
-GO
 ```
 
-Record the real results from the SSMS Messages tab.
+Record actual measurements before and after an indexing change if your assignment requires a comparison. Do not claim a query became faster unless your measurements support that conclusion. The supplied query file alone does not prove a performance improvement.
 
-| Measurement | Before index | After index |
+## 16. Testing checklist
+
+Run these tests in your own environment and record the actual result.
+
+| Test | Action | Expected result |
 |---|---|---|
-| CPU time | Record actual result | Record actual result |
-| Elapsed time | Approximately 7 ms in initial test | Record actual result |
-| Logical reads on `Loans` | 2 in initial test | Record actual result |
-| Physical reads | Record actual result | Record actual result |
+| Valid member | Create a member with a name and unique valid email. | Member is saved. |
+| Missing name | Try creating a member with a blank name. | Validation error. |
+| Duplicate email | Use an email that already exists. | Unique constraint rejects it. |
+| Invalid member ID | Call `GetMemberById` with `0`. | Stored procedure raises an error. |
+| Active loan | Try loaning a book already on loan. | Operation is rejected. |
+| Return loan | Set an active loan's `ReturnDate`. | It no longer appears in the active-loans query. |
+| Delete with active loan | Try deleting a member with an active loan. | Business rule prevents deletion. |
+| Logging | Perform a member operation in the main app. | Timestamped entry is appended to the log file. |
+| Seeding | Run the seed method more than once. | Existing matching sample records are not intentionally inserted again. |
+| Trigger | Attempt to create two active loans for one book. | Trigger should reject the invalid state; verify by testing. |
 
-The initial test showed approximately 7 ms elapsed time and 2 logical reads on `Loans`. Exact measurements can vary between executions.
-
-If logical reads decrease, the query may be accessing fewer data pages. If elapsed time decreases, execution may be faster. However, elapsed time alone does not prove the index caused an improvement.
-
-The database contains a small amount of data, so the difference may be minimal. SQL Server may choose a scan because scanning a small table can be cheaper.
-
-**Important:** Do not invent the after-index measurements. Run the test and record the actual results before claiming that performance improved.
-
-### 14.5 Advantages and disadvantages of indexes
-
-**Advantages**
-- Can improve searches and filtering.
-- Can reduce the amount of data SQL Server needs to examine.
-- Can help certain joins and sorting operations.
-- May become more useful as the database grows.
-
-**Disadvantages**
-- Require additional storage.
-- Need maintenance when rows are inserted, updated, or deleted.
-- Too many indexes can slow down data modification operations.
-- An unsuitable index may provide little or no benefit.
-
-I learned that adding an index to every column is not a good optimization strategy. Indexes should be selected based on query patterns and measurements.
-
-## 15. Testing
-
-The project documentation describes these tests:
-
-| Test | Expected result |
-|---|---|
-| Display all members | Existing members are displayed |
-| Create a member | A new row is inserted |
-| Update a member | The selected member's information changes |
-| Find member by ID | The matching member is returned |
-| Enter an invalid numeric ID | The application displays an input error |
-| Use a non-admin role to delete | The service rejects the operation |
-| Call `GetMemberById` with a valid ID | The procedure returns the matching member |
-| Call `GetMemberById` with ID `0` | SQL Server raises the custom error |
-| Attempt DELETE using `LibraryAppUser` in SSMS | SQL Server denies permission |
-| Check DELETE permission as `LibraryAppAdmin` | Permission check returns `1` |
-
-Repeat tests if the code or database permissions change. Performance tests should also be repeated using the same query and comparable conditions.
-
-## 16. Challenges and Solutions
-
-### Challenge 1: An index already existed
-
-SQL Server reported that `IX_Loans_MemberId` already existed when the script was run again.
-
-**Solution:** Use an `IF NOT EXISTS` check so the script creates the index only when it is missing.
-
-### Challenge 2: Understanding performance output
-
-The SSMS Messages tab contained output from several SQL statements.
-
-**Solution:** Run the performance query separately before and after indexing to identify the relevant statistics.
-
-### Challenge 3: Interpreting a small performance difference
-
-The database is small, so an index may not produce a noticeable improvement.
-
-**Solution:** Consider logical reads, CPU time, elapsed time, and the execution plan instead of judging performance from a single measurement.
+Do not mark a test as passed until you have actually run it.
 
 ## 17. Reflection
 
-### What did I learn about database programming?
+Working on the Library Database Application helped me understand how C# and SQL Server work together. I learned how primary and foreign keys connect tables, how `INNER JOIN` queries combine related data, and how ADO.NET sends commands to the database.
 
-I learned how a C# application communicates with SQL Server using ADO.NET. I practiced CRUD operations, SQL joins, parameterized queries, stored procedures, input validation, exception handling, and database permissions.
+I also learned that validation in C# should be supported by database constraints and stored procedures. The seeding method helps prepare sample data, and the trigger adds a check for active loans. Logging in the main application can help investigate member operations.
 
-### Why is normalization useful?
-
-Normalization helps reduce duplicate data and makes information easier to maintain. Separate tables allow related data to be combined with SQL joins.
-
-### Why are parameterized queries important?
-
-They separate SQL commands from user-supplied values and help prevent SQL injection.
-
-### Why use a stored procedure?
-
-A stored procedure stores SQL logic in SQL Server. It can accept parameters, validate them, retrieve data, and raise errors.
-
-### Why use indexes?
-
-Indexes may make queries faster by helping SQL Server find data more efficiently. Their effect must be measured rather than assumed.
-
-### What would I improve?
-
-I would implement real authentication instead of allowing the user to select an administrator role, connect the application through appropriately restricted database credentials, improve secure configuration and logging, and test performance with a larger and more realistic dataset.
+I would improve the project by replacing hard-coded demonstration credentials, verifying database permissions with real database users, testing edge cases and measuring query performance before making claims about speed.
 
 ## 18. Conclusion
 
-This project demonstrates a C# application that communicates with SQL Server using ADO.NET. It includes CRUD operations, SQL joins, normalization concepts, parameterized queries, a stored procedure, input validation, exception handling, database permission tests, performance analysis, and indexing.
+The supplied files demonstrate relational database design, SQL joins, CRUD operations, stored procedures, constraints, parameterized queries, seeding, trigger creation, role checks and file logging in the main application.
 
-The most important lesson is that database programming involves more than making queries work. A good solution should also be secure, maintainable, and tested. Performance improvements should be based on measurements and execution plans, and database security should use parameterization, appropriate permissions, and proper authentication.
+The project provides a foundation for a more reliable database application. Further improvements include stronger authentication, carefully configured SQL Server permissions, more comprehensive tests and documented performance measurements based on actual results.

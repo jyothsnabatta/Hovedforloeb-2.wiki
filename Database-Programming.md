@@ -1,4 +1,4 @@
-# Database Programming – Library Database Application
+# Library Database Application
 
 ## 1. Project overview
 
@@ -151,7 +151,63 @@ ORDER BY BookId;
 
 `INNER JOIN` returns rows where the join conditions match in both joined tables.
 
-## 7. CRUD operations with ADO.NET
+## 7. Database Normalization (1NF, 2NF and 3NF)
+
+Normalization is the process of organizing database tables to reduce repeated data and help prevent update, insert and delete anomalies. The Library Database uses separate tables for members, books, authors and loans, rather than storing all information in one large table.
+
+### First Normal Form (1NF)
+
+A table is in 1NF when each field contains a single value and each row can be uniquely identified.
+
+**Example:** A member's name and email are stored in separate columns in `Members`. The table does not store several email addresses in one field.
+
+| MemberId | Name | Email |
+|---:|---|---|
+| 1 | Anna Jensen | anna@example.com |
+| 2 | Peter Hansen | peter@example.com |
+
+Each cell contains one value, and `MemberId` identifies each row.
+
+### Second Normal Form (2NF)
+
+A table is in 2NF when it is in 1NF and every non-key column depends on the whole primary key, not just part of a composite key.
+
+**Example:** `BookAuthors` has a composite primary key consisting of `(BookId, AuthorId)`. It contains only these two key columns, so there are no non-key columns that depend on only one part of the composite key. Book details are stored in `Books`, and author details are stored in `Authors`.
+
+| BookId | AuthorId |
+|---:|---:|
+| 1 | 1 |
+| 2 | 2 |
+| 3 | 3 |
+
+The book title belongs in `Books`, not in `BookAuthors`, because the linking table's job is to represent the relationship.
+
+### Third Normal Form (3NF)
+
+A table is in 3NF when it is in 2NF and non-key columns depend on the key, the whole key, and nothing but the key. In other words, non-key columns should not depend on other non-key columns.
+
+**Example:** `Loans` stores `MemberId` and `BookId` as foreign keys instead of repeating the member's name, email and book title in every loan row.
+
+| LoanId | MemberId | BookId | LoanDate | ReturnDate |
+|---:|---:|---:|---|---|
+| 1 | 1 | 1 | 2026-09-01 | 2026-09-10 |
+| 2 | 2 | 2 | 2026-09-05 | NULL |
+
+To display the member name and book title, the application joins `Loans` to `Members` and `Books`. This avoids storing repeated copies of those details in `Loans`.
+
+### How normalization appears in this project
+
+- `Members` stores member information in one place.
+- `Books` stores book information in one place.
+- `Authors` stores author information in one place.
+- `Loans` links members to borrowed books.
+- `BookAuthors` links books and authors and uses a composite primary key.
+
+**Why it helps:** If a member changes their email address, the application updates the member record in `Members` instead of updating the same email in many loan records. Separating entities also reduces unnecessary duplication and helps maintain consistent data.
+
+**Note:** These examples explain how the schema is designed to support normalization. For a formal claim that every table satisfies a normal form, check all functional dependencies and business requirements for the full schema.
+
+## 8. CRUD operations with ADO.NET
 
 CRUD means **Create, Read, Update and Delete**.
 
@@ -203,7 +259,7 @@ WHERE MemberId = @MemberId;
 
 The security-assignment program checks that the role is Admin and prevents deletion of a member with an active loan. Foreign-key constraints can also prevent deleting a member who still has related loan records.
 
-## 8. Stored procedures
+## 9. Stored procedures
 
 ### `dbo.GetMemberById`
 
@@ -252,7 +308,7 @@ int newLoanId = Convert.ToInt32(command.ExecuteScalar());
 
 `ExecuteScalar()` returns the first column of the first row. Here, that value is the new loan ID.
 
-## 9. Business rules and data integrity
+## 10. Business rules and data integrity
 
 Examples of rules implemented in the supplied code:
 
@@ -265,7 +321,7 @@ Examples of rules implemented in the supplied code:
 
 Some rules are checked in C#, some in stored procedures, and others by SQL Server constraints. Database-level rules are important because data may be changed by more than one application.
 
-## 10. Trigger created from C#
+## 11. Trigger created from C#
 
 The security-assignment program has a method called `CreateLoanTrigger()`. It sends a `CREATE OR ALTER TRIGGER` statement to SQL Server when the program starts.
 
@@ -290,7 +346,7 @@ END;
 
 The trigger adds a database-side check for the active-loan rule. The stored procedure and C# code also check availability. The trigger should be tested carefully, including under concurrent transactions.
 
-## 11. SQL injection and parameterized queries
+## 12. SQL injection and parameterized queries
 
 SQL injection can happen when untrusted input is added directly to SQL command text.
 
@@ -304,7 +360,7 @@ command.Parameters.AddWithValue("@MemberId", memberId);
 
 The query structure stays fixed, and the member ID is passed as a parameter. This reduces SQL injection risk. Apply parameterization consistently to all commands that use user-supplied values.
 
-## 12. User roles and database permissions
+## 13. User roles and database permissions
 
 The security-assignment program has demonstration accounts for `admin` and `user`. It checks the role before allowing member deletion.
 
@@ -316,7 +372,7 @@ These are two different security layers:
 
 The demonstration credentials are hard-coded and are not suitable for production authentication. The application connection strings use Windows integrated authentication; the SQL role only applies when the connecting database user is mapped to it.
 
-## 13. Input validation and error handling
+## 14. Input validation and error handling
 
 The main `MemberService` checks that names and emails are not blank, checks maximum lengths, validates the email format and requires positive IDs.
 
@@ -324,7 +380,7 @@ The security-assignment program uses `int.TryParse` for menu selections and para
 
 Database exceptions are caught in several operations and shown in the console. The stored procedures use SQL error handling to pass errors back to the application.
 
-## 14. File-based operation logging
+## 15. File-based operation logging
 
 The main application has a `FileOperationLogger` that appends timestamped entries to `operation-log.txt`.
 
@@ -346,7 +402,7 @@ Each entry contains the time, action and details. `MemberService` logs create, r
 
 The logger does not itself handle errors writing to the file. Also, the separate security-assignment program does not show the same logger integration, so do not claim its operations are logged unless that integration is added and tested.
 
-## 15. Performance and indexing
+## 16. Performance and indexing
 
 Primary keys and unique constraints provide supporting indexes. To evaluate query performance, run the query in SQL Server Management Studio and inspect the Actual Execution Plan.
 
@@ -364,7 +420,7 @@ SET STATISTICS IO OFF;
 
 Record actual measurements before and after an indexing change if your assignment requires a comparison. Do not claim a query became faster unless your measurements support that conclusion. The supplied query file alone does not prove a performance improvement.
 
-## 16. Testing checklist
+## 17. Testing checklist
 
 Run these tests in your own environment and record the actual result.
 
@@ -383,7 +439,7 @@ Run these tests in your own environment and record the actual result.
 
 Do not mark a test as passed until you have actually run it.
 
-## 17. Reflection
+## 18. Reflection
 
 Working on the Library Database Application helped me understand how C# and SQL Server work together. I learned how primary and foreign keys connect tables, how `INNER JOIN` queries combine related data, and how ADO.NET sends commands to the database.
 
@@ -391,7 +447,7 @@ I also learned that validation in C# should be supported by database constraints
 
 I would improve the project by replacing hard-coded demonstration credentials, verifying database permissions with real database users, testing edge cases and measuring query performance before making claims about speed.
 
-## 18. Conclusion
+## 19. Conclusion
 
 The supplied files demonstrate relational database design, SQL joins, CRUD operations, stored procedures, constraints, parameterized queries, seeding, trigger creation, role checks and file logging in the main application.
 

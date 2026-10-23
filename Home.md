@@ -8,23 +8,24 @@ The goal is to explain important concepts in my own words, practise using them i
 
 ## Topics
 
-This Wiki will cover the following subjects:
+This Wiki covers the following subjects from my course:
 
-1. Basic Programming
-2. Object-Oriented Programming (OOP)
-3. Database Programming
-4. Computer Technology
-5. Client-Side Programming
-6. Object-Oriented Analysis and Design
-7. Networking
-8. Study Techniques
-9. Reflection and Areas for Improvement
+1. **Basic Programming**
+2. **17681 Objektorienteret programmering. Niv. Avanceret**
+3. **LINQ**
+4. **Databaseprogrammering**
+5. **GUI**
+6. **Klientsideprogrammering**
 
 ## Projects and Examples
 
 I will use **Heltevagten**, my C# superhero dispatch application, for the Object-Oriented Programming section.
 
-For the other subjects, I will use examples from a fictional **Library Management System**, such as books, members, loans, and a library website.
+For Database Programming, I will use a fictional **Library Management System**, with examples involving books, members, loans, database design, SQL queries, data integrity, and automation.
+
+For Basic Programming, I will include examples of variables, data types, conditions, loops, methods, and basic C# programming concepts.
+
+For the other subjects, I will use relevant programming examples and practical exercises from my course.
 
 These examples will help me explain concepts clearly and connect theory with practical programming.
 

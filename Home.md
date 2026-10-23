@@ -11,7 +11,7 @@ The goal is to explain important concepts in my own words, practise using them i
 This Wiki covers the following subjects from my course:
 
 1. **Basic Programming**
-2. **17681 Objektorienteret programmering. Niv. Avanceret**
+2. **Objektorienteret programmering. Niv. Avanceret**
 3. **LINQ**
 4. **Databaseprogrammering**
 5. **GUI**

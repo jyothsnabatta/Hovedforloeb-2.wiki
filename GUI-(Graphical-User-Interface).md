@@ -1,4 +1,4 @@
-# GUI – Library Management Application
+# Library Management Application
 
 ## 1. Introduction
 

@@ -88,7 +88,79 @@ The form fields depend on the selected table. For example, a book form has a tit
 
 These actions make the GUI more convenient than editing database records directly.
 
-## 6. Reusable Components
+## 6. Rendering, Partial Rendering, Render Tree, and DOM
+
+### 6.1 Rendering
+
+Rendering is the process of turning the application's current state into a visible user interface. For example, when the user selects `Books` from the table dropdown, the selected table state changes and Blazor renders the relevant component.
+
+The process is:
+
+1. The user performs an action.
+2. The component state changes or an event callback runs.
+3. Blazor evaluates the component's output.
+4. The browser display updates to reflect the new state.
+
+Rendering does not necessarily mean that the whole page is downloaded and rebuilt from scratch.
+
+### 6.2 Partial Rendering
+
+Partial rendering means updating the part of the user interface that needs to change instead of manually reloading the entire page.
+
+In this project, the selected table can change while the shared layout remains in place. For example, selecting `Members` instead of `Books` changes the table content while the sidebar and toolbar remain visible.
+
+Blazor has built-in component rendering. When component state changes or an event handler completes, Blazor determines what UI output has changed and sends the necessary updates to the browser.
+
+### 6.3 Render Tree
+
+The render tree is Blazor's representation of a component's rendered output. Blazor compares the previous and current rendered output to determine what changes are needed.
+
+For example, changing the selected table can cause the table component's output to change from the Books columns and rows to the Members columns and rows.
+
+### 6.4 DOM
+
+DOM stands for **Document Object Model**. It is the browser's object representation of the HTML document.
+
+Blazor calculates the required UI changes and applies updates to the browser DOM. The browser then displays the updated content.
+
+**User action → Component state changes → Blazor renders and compares output → Browser DOM updates → User sees the change**
+
+### 6.5 Partial View and Blazor Component
+
+In MVC or Razor Pages, a partial view is a reusable piece of page markup. In this Blazor project, `TableDisplay.razor` serves a similar purpose by separating the table display from the parent Home page.
+
+It is technically a Blazor component, not an MVC partial view. It can receive parameters and callbacks from its parent, which makes the UI easier to reuse and maintain.
+
+### 6.6 How to Demonstrate Partial Rendering
+
+To demonstrate this in the running application:
+
+1. Open the Home page and select Books.
+2. Select Members from the dropdown.
+3. Show that the table content changes while the shared layout remains visible.
+4. Explain that Blazor renders the affected component and applies the required DOM updates.
+
+I should only claim that the page updates without a full reload after verifying this behaviour in the running application.
+
+## 7. Language Selection and Application State
+
+The toolbar contains a language selector with a flag image. The user can choose English or Danish.
+
+`LanguageSelector.razor` calls the shared `LanguageState` service when the selection changes. The layout uses the selected language to display the title as either **Library System** or **Bibliotek System**.
+
+The intended behaviour is that changing the language updates the title without clearing the selected table. Choosing another table should also preserve the selected language.
+
+### Important distinction: State and Session
+
+In the current project, `LanguageState` is registered as a singleton service. This is shared application state; it is not automatically the same as ASP.NET Core session storage.
+
+ASP.NET Core Session normally stores values through session middleware and a session cookie. The `Program.cs` configuration reviewed for this project does not register session services or call `UseSession()`. Therefore, this implementation should not be described as ASP.NET Core Session unless session middleware and storage are added.
+
+The accurate description for the current project is that the selected language is stored in the shared `LanguageState` service and used to update the title. Verify the behaviour across page navigation and separate users, because a singleton can share state across users in a server application unless designed for the intended scope.
+
+The assignment asks for the language to be remembered when a different table is selected. This should be tested explicitly.
+
+## 8. Reusable Components
 
 A component is a separate part of the user interface that can be reused in different places.
 
@@ -120,15 +192,7 @@ This component displays a dialog when `IsVisible` is true. It accepts a title an
 
 The close button calls the `Close` method, which invokes the `OnClose` callback. Reusing one dialog component avoids repeating the same dialog structure for each form.
 
-### 6.3 `LanguageSelector.razor`
-
-The language selector lets the user choose English or Danish. It uses a dropdown and displays the selected language with a corresponding flag image.
-
-When the selection changes, the `ChangeLanguage` method calls `Language.SetLanguage(...)`. The shared `LanguageState` class stores the selected language and notifies components that subscribe to its change event.
-
-The layout updates its toolbar title to either **Library System** or **Bibliotek System**. The code demonstrates shared UI state, event handling, and component updates. It does not by itself translate every label on every page.
-
-## 7. Interactive User Actions in Blazor
+## 9. Interactive User Actions in Blazor
 
 Blazor allows C# methods to respond to UI events.
 
@@ -152,7 +216,7 @@ Razor supports `@if` and `else if` statements. The Home page uses conditional lo
 
 These features let the interface respond to the current selection and application state.
 
-## 8. Database Connection and Data Models
+## 10. Database Connection and Data Models
 
 The GUI uses Entity Framework Core to work with library data.
 
@@ -185,7 +249,7 @@ The Home page injects `LibraryDbContext` and uses its data when displaying and m
 
 The GUI is therefore the user-facing part of the application, while Entity Framework Core handles communication between C# objects and the database.
 
-## 9. Database Monitor
+## 11. Database Monitor
 
 The `DatabaseMonitor.razor` component displays the number of rows in the Authors, Books, Members, and Loans tables.
 
@@ -195,7 +259,7 @@ The UI component listens for that event, retrieves updated table information, an
 
 This demonstrates how a GUI can show changing information without requiring the user to manually refresh the page. In the current implementation, the monitor detects changes in table row counts and table names; it does not detect every possible change to a record if the row counts remain the same.
 
-## 10. Styling and Visual Design
+## 12. Styling and Visual Design
 
 The application uses CSS in its layout and component stylesheet files. The main layout defines the sidebar, toolbar, navigation links, and content spacing. Other CSS files provide additional page and application styling.
 
@@ -209,7 +273,7 @@ Examples from this project include:
 - Separate styles for edit, delete, save, and cancel actions.
 - A language selector in the toolbar.
 
-## 11. Testing the GUI
+## 13. Testing the GUI
 
 Before presenting the project, I should test the following:
 
@@ -228,7 +292,7 @@ Before presenting the project, I should test the following:
 
 I should only mark a test as successful after I have actually tried it.
 
-## 12. Reflection
+## 14. Reflection
 
 ### What I Learned
 
@@ -244,7 +308,7 @@ I should continue testing add, edit, and delete operations for each table, verif
 
 Before presenting, I will run the application, capture screenshots of the main features, and practise explaining how the components communicate.
 
-## 13. Conclusion
+## 15. Conclusion
 
 The LibraryGUI project demonstrates how a graphical user interface can make library data easier to view and manage. Blazor components create the pages, tables, forms, buttons, and dialogs. C# event handlers respond to user actions, while Entity Framework Core connects the application to the database.
 
